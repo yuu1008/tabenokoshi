@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="mobile-web-app-capable" content="yes"><title>たべのこしの海</title><link rel="icon" href="data:,">
+<style>
+html,body{margin:0;height:100%;background:#0d2430;overflow:hidden;font-family:"Hiragino Sans",sans-serif;color:#f6f2e7}
+html,body{overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#c{touch-action:none;width:100vw;height:100vh;height:100dvh;display:block;outline:none}
+#l{position:fixed;inset:0;display:flex;flex-direction:column;gap:20px;align-items:center;justify-content:center;background:#0d2430;font-size:24px;text-align:center;padding:24px}
+#b{width:min(420px,70vw);height:12px;border-radius:6px;background:#24485a;overflow:hidden}#f{width:0;height:100%;background:#ff8a3c}
+#r{display:none;position:fixed;inset:0;z-index:5;background:#0d2430;align-items:center;justify-content:center;text-align:center;font-size:26px;line-height:1.8}
+@media (orientation:portrait) and (pointer:coarse){#r.ready{display:flex}}
+#k{gap:12px}#k input,#k button{font:inherit;padding:14px 20px;border-radius:14px;border:0}#k input{width:220px;background:#f6f2e7;color:#173642}#k button{background:#ff8a3c;color:#fff}
+</style><meta name="robots" content="noindex,nofollow"></head><body><canvas id="c" tabindex="-1"></canvas><div id="r">スマホを横向きにしてください<br>↻</div><div id="l"><div id="t">海を準備しています…</div><form id="k" style="display:none"><input id="p" type="password" inputmode="numeric" placeholder="パスワード" autocomplete="current-password" aria-label="パスワード"><button>ひらく</button></form><div id="b"><div id="f"></div></div></div>
+<script>
+const c = document.getElementById('c'); let ever = false, fails = 0;
+// マウスを画面に固定する。固定を許さない環境では、2回失敗したら固定なしで遊べるようにする
+function miss() { if (!ever && ++fails >= 2) window.tabeFree = true; }
+window.tabeLock = () => { if (document.pointerLockElement) return; try { const p = c.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) ever = true; });
+// スマホ：触ったらはじめる。別の画面へ行くか縦にしたら止める
+window.tabeTouch = matchMedia('(pointer: coarse)').matches; window.tabeOn = false; let full = false; const tall = matchMedia('(orientation: portrait)');
+addEventListener('pointerdown', e => { window.tabeTouch = e.pointerType !== 'mouse'; }, true);
+c.addEventListener('touchend', () => { if (tall.matches) return; window.tabeOn = true; if (!full) { full = true; const d = document.documentElement; if (d.requestFullscreen) d.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) window.tabeOn = false; }); tall.addEventListener('change', () => { if (tall.matches) window.tabeOn = false; });
+document.addEventListener('touchmove', e => e.preventDefault(), { passive: false }); document.addEventListener('gesturestart', e => e.preventDefault());
+c.addEventListener('mousedown', () => { if (window.tabeTouch) return; c.focus(); if (window.tabeWant && !document.pointerLockElement) { window.tabeLock(); setTimeout(() => { if (window.tabeWant && !document.pointerLockElement) miss(); }, 600); } });
+c.addEventListener('contextmenu', e => e.preventDefault());
+// 絵の大きさを、いつも画面の形に合わせる（Unity任せだと、縦から横に回した時に絵がつぶれる）
+// 重い端末では、絵の細かさを少しずつ下げて動きのなめらかさを守る
+const slow = window.tabeSlow = { n: 0, t: performance.now(), s: 1 };
+function fit() { const now = performance.now(); if (window.unity && !document.hidden) { slow.n++; if (now - slow.t > 3000) { const fps = slow.n * 1000 / (now - slow.t); if (fps < 45 && fps > 3 && slow.s > 0.55) slow.s *= 0.82; slow.n = 0; slow.t = now; } } else { slow.n = 0; slow.t = now; }
+  const r = Math.min(devicePixelRatio, window.tabeTouch ? 2 : 1.5) * slow.s, w = Math.round(c.clientWidth * r), h = Math.round(c.clientHeight * r); if (w && h && (c.width !== w || c.height !== h)) { c.width = w; c.height = h; } requestAnimationFrame(fit); }
+fit();
+const INFO = {"salt": "d8d47652f5c835710b69396cd8d81707", "iter": 600000, "check": "afe6003103ac9a0861257b93f6284c28fcdc8e156be5e1e8318a03aa941bd922", "files": {"loader": "a3cb79cabdf9d288db50.bin", "dataUrl": "1a743760506b65acee79.bin", "frameworkUrl": "31a9e3de5963039a345b.bin", "codeUrl": "9207daa49fc02dfb7d98.bin"}, "size": 30791568}, $ = i => document.getElementById(i), say = t => { $('t').textContent = t; };
+const bytes = h => Uint8Array.from(h.match(/../g), x => parseInt(x, 16));
+const dec = (key, b) => crypto.subtle.decrypt({ name: 'AES-CBC', iv: b.subarray(0, 16) }, key, b.subarray(16));
+const store = { get: () => { try { return localStorage.getItem('tabe-key'); } catch { return null; } }, set: v => { try { localStorage.setItem('tabe-key', v); } catch {} } };
+async function check(raw) { try { const key = await crypto.subtle.importKey('raw', raw, 'AES-CBC', false, ['decrypt']); return new TextDecoder().decode(await dec(key, bytes(INFO.check))) === 'TABE-OK' ? key : null; } catch { return null; } }
+async function derive(pw) { const b = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']); return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: bytes(INFO.salt), iterations: INFO.iter }, b, 256)); }
+async function run(key) {
+  $('k').style.display = 'none'; $('b').style.display = ''; say('海を準備しています…'); let got = 0; const url = {};
+  await Promise.all(Object.entries(INFO.files).map(async ([k, f]) => {
+    const r = await fetch('d/' + f); if (!r.ok) throw new Error(r.status); const parts = [], rd = r.body.getReader();
+    for (let x; !(x = await rd.read()).done;) { parts.push(x.value); got += x.value.length; $('f').style.width = got / INFO.size * 80 + '%'; }
+    const raw = await dec(key, new Uint8Array(await new Blob(parts).arrayBuffer())), open = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    url[k] = URL.createObjectURL(new Blob([open], { type: k === 'codeUrl' ? 'application/wasm' : k === 'dataUrl' ? 'application/octet-stream' : 'text/javascript' }));
+  }));
+  await new Promise((ok, ng) => { const s = document.createElement('script'); s.src = url.loader; s.onload = ok; s.onerror = ng; document.body.appendChild(s); });
+  window.unity = await createUnityInstance(c, { dataUrl: url.dataUrl, frameworkUrl: url.frameworkUrl, codeUrl: url.codeUrl, companyName: 'Tabenokoshi', productName: 'Sea', productVersion: '1', cacheControl: () => 'no-store', matchWebGLToCanvasSize: false }, p => { $('f').style.width = 80 + p * 20 + '%'; });
+  $('l').remove(); $('r').className = 'ready'; c.focus();
+}
+const go = key => run(key).catch(e => { console.error(e); say('読み込めませんでした。ページを開き直してください'); });
+$('k').onsubmit = async e => { e.preventDefault(); say('確認しています…'); const raw = await derive($('p').value.trim()), key = await check(raw); if (!key) { say('パスワードが違います'); $('p').select(); return; } store.set(Array.from(raw, x => x.toString(16).padStart(2, '0')).join('')); $('p').blur(); go(key); };
+(async () => { const s = store.get(), key = s && await check(bytes(s)); if (key) return go(key); $('b').style.display = 'none'; $('k').style.display = 'flex'; say('パスワードを入れてください'); $('p').focus(); })(); // 一度入れた端末では省略
+
+</script></body></html>
